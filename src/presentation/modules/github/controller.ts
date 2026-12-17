@@ -1,0 +1,34 @@
+import { Request, Response } from "express";
+import { GitHubService, DiscordService } from "./services/index.js";
+
+export class GitHubController {
+  
+  constructor(
+    private readonly gitHubService: GitHubService,
+    private readonly discordService: DiscordService,
+  ) {}
+
+  public webhookHandler = (req: Request, res: Response) => {
+
+    const githubEvent = req.header('x-github-event') ?? 'unknown';
+    const payload = req.body;
+    let message: string;
+
+    switch( githubEvent ) {
+      case 'star':
+        message = this.gitHubService.onStar(payload)
+      break;
+
+      case 'issues':
+        message = this.gitHubService.onIssue(payload);
+      break;
+
+      default:
+        message = `Unknown event: ${githubEvent}`;
+    }
+
+    this.discordService.notify(message)
+      .then(() => res.status(202).send(`Accepted`))
+      .catch(() => res.status(500).json({error: `Internal server error`}));
+  }
+}
